@@ -1,0 +1,24 @@
+<resources>
+    <string name="app_name">Nova</string>
+    <string name="overlay_notification_channel_name">Nova Companion</string>
+    <string name="overlay_notification_channel_desc">Keeps Nova floating gently over your apps with quick controls.</string>
+    <string name="overlay_notification_title">Nova is here</string>
+    <string name="overlay_notification_text_idle">Tap Nova to talk, or Stop to tuck her away.</string>
+    <string name="overlay_notification_text_voice">Voice is active • Streaming audio to Google</string>
+    <string name="overlay_notification_action_stop">Stop</string>
+    <string name="reminder_channel_name">Nova Reminders</string>
+    <string name="reminder_channel_desc">Notifications for reminders you ask Nova to keep.</string>
+    <string name="reminder_notification_title">Nova Reminder</string>
+    <string name="notice_title">Before you chat with Nova</string>
+    <string name="notice_body">When voice is active, your microphone streams live audio to Google. Companion mode keeps listening during quiet moments to check in gently. On the Gemini API free tier, Google may use what you send to improve its products. Nova only remembers safe facts and never stores passwords or ID numbers.</string>
+    <string name="notice_accept">I understand</string>
+    <string name="overlay_permission_title">Display over other apps</string>
+    <string name="overlay_permission_explain">Nova needs permission to display over other apps so her little floating character can stay with you while you use your phone. She never reads or controls other apps.</string>
+    <string name="cd_nova_character">Nova floating companion. Tap to start or stop voice, drag to move.</string>
+    <string name="cd_toggle_chat">Open quick typed chat</string>
+    <string name="cd_send_message">Send message to Nova</string>
+    <string name="cd_close_chat">Close quick chat</string>
+    <string name="cd_toggle_key_visibility">Toggle API key visibility</string>
+    <string name="cd_delete_memory">Remove memory</string>
+    <string name="cd_delete_reminder">Cancel reminder</string>
+</resources>
