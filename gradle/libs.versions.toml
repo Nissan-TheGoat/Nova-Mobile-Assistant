@@ -43,10 +43,12 @@ googleid = "1.1.1"
 
 
 androidxSecurityCrypto = "1.1.0"
+porcupineAndroid = "4.0.2"
 
 
 [libraries]
 androidx-security-crypto = { group = "androidx.security", name = "security-crypto", version.ref = "androidxSecurityCrypto" }
+picovoice-porcupine = { group = "ai.picovoice", name = "porcupine-android", version.ref = "porcupineAndroid" }
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 androidx-junit = { group = "androidx.test.ext", name = "junit", version.ref = "junitVersion" }

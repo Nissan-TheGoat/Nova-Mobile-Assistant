@@ -153,7 +153,7 @@ class VoiceSession(
                     NovaState.markUserInteraction()
                     appendChunk(inputTranscriptBuffer, text)
                     val combined = inputTranscriptBuffer.toString().trim()
-                    NovaState.setLastUserTranscript(combined)
+                    NovaState.setUserCaption(combined)
                 }
 
                 override fun onOutputTranscription(text: String) {
@@ -165,7 +165,7 @@ class VoiceSession(
                         .replace("[SILENT]", "", ignoreCase = true)
                         .trim()
                     if (cleaned.isNotEmpty()) {
-                        NovaState.setLastNovaTranscript(cleaned)
+                        NovaState.setNovaCaption(cleaned)
                     }
                 }
 

@@ -3,6 +3,7 @@ package com.example
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.projection.MediaProjectionManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -28,17 +29,19 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.ui.theme.NovaTheme
 
 /**
- * Single normal Activity hosting Nova's warm lavender Settings screen.
- * Handles runtime permission launchers, overlay permission explanation dialog,
- * and summoning/dismissing OverlayService cleanly.
+ * Single normal Activity hosting Nova's warm soft lavender Settings screen.
+ * Manages runtime & system permission flows cleanly without requesting sensitive
+ * permissions eagerly at launch.
  */
 class MainActivity : ComponentActivity() {
 
     private var permissionStatus by mutableStateOf(
         PermissionStatus(
             hasOverlay = false,
+            hasAccessibility = false,
             hasMicrophone = false,
             hasNotifications = true,
+            hasScreenCapture = false,
             hasExactAlarms = true,
         ),
     )
@@ -49,9 +52,10 @@ class MainActivity : ComponentActivity() {
     ) { granted ->
         refreshPermissions()
         NovaState.setStatusMessage(
-            if (granted) "Microphone ready! Tap Nova anytime to talk."
-            else "Microphone permission wasn't granted. You can still use typed chat.",
+            if (granted) "Microphone ready!"
+            else "Microphone permission wasn't granted. Typed chat still works.",
         )
+        notifyOverlaySettingsChanged()
     }
 
     private val notificationPermissionLauncher = registerForActivityResult(
@@ -61,6 +65,26 @@ class MainActivity : ComponentActivity() {
         if (!granted) {
             NovaState.setStatusMessage("Without notifications, reminders and the Stop control may be hidden.")
         }
+    }
+
+    private val screenCaptureLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) { result ->
+        if (result.resultCode == RESULT_OK && result.data != null) {
+            ScreenCapture.storeConsent(result.resultCode, result.data)
+            NovaState.setStatusMessage("Screen capture enabled for single-frame viewing.")
+            if (NovaState.uiState.value.isOverlayRunning) {
+                ContextCompat.startForegroundService(
+                    this,
+                    Intent(this, OverlayService::class.java).apply {
+                        action = OverlayService.ACTION_SCREEN_CONSENT_READY
+                    },
+                )
+            }
+        } else {
+            NovaState.setStatusMessage("Screen capture wasn't granted.")
+        }
+        refreshPermissions()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -96,8 +120,20 @@ class MainActivity : ComponentActivity() {
                     onSaveApiKey = { key ->
                         NovaPrefs.saveApiKey(this, key)
                     },
-                    onSaveModels = { live, chat ->
-                        NovaPrefs.saveModels(this, live, chat)
+                    onSavePicovoiceKey = { key ->
+                        NovaPrefs.savePicovoiceKey(this, key)
+                        notifyOverlaySettingsChanged()
+                    },
+                    onSelectChatModel = { model ->
+                        NovaPrefs.saveModels(this, uiState.settings.liveModel, model)
+                    },
+                    onToggleLiveVoice = { enabled ->
+                        NovaPrefs.setLiveVoiceEnabled(this, enabled)
+                        notifyOverlaySettingsChanged()
+                    },
+                    onToggleWakeWord = { enabled ->
+                        NovaPrefs.setWakeWordEnabled(this, enabled)
+                        notifyOverlaySettingsChanged()
                     },
                     onToggleCompanionMode = { enabled ->
                         NovaPrefs.setCompanionMode(this, enabled)
@@ -115,6 +151,9 @@ class MainActivity : ComponentActivity() {
                     onCancelReminder = { id ->
                         ReminderManager.cancelReminder(this, id)
                     },
+                    onRequestAccessibility = {
+                        openAccessibilitySettings()
+                    },
                     onRequestOverlay = {
                         showOverlayExplanation = true
                     },
@@ -127,6 +166,10 @@ class MainActivity : ComponentActivity() {
                         } else {
                             refreshPermissions()
                         }
+                    },
+                    onRequestScreenCapture = {
+                        val pm = getSystemService(MediaProjectionManager::class.java)
+                        screenCaptureLauncher.launch(pm.createScreenCaptureIntent())
                     },
                     onRequestExactAlarms = {
                         openExactAlarmSettings()
@@ -158,14 +201,10 @@ class MainActivity : ComponentActivity() {
                                     showOverlayExplanation = false
                                     openOverlaySettings()
                                 },
-                            ) {
-                                Text("Open settings")
-                            }
+                            ) { Text("Open settings") }
                         },
                         dismissButton = {
-                            TextButton(onClick = { showOverlayExplanation = false }) {
-                                Text("Not now")
-                            }
+                            TextButton(onClick = { showOverlayExplanation = false }) { Text("Not now") }
                         },
                     )
                 }
@@ -175,6 +214,7 @@ class MainActivity : ComponentActivity() {
 
     private fun refreshPermissions() {
         val hasOverlay = Settings.canDrawOverlays(this)
+        val hasAccessibility = NovaAccessibilityService.instance != null
         val hasMic = ContextCompat.checkSelfPermission(
             this,
             Manifest.permission.RECORD_AUDIO,
@@ -184,12 +224,15 @@ class MainActivity : ComponentActivity() {
                 this,
                 Manifest.permission.POST_NOTIFICATIONS,
             ) == PackageManager.PERMISSION_GRANTED
+        val hasScreenCapture = ScreenCapture.hasConsent()
         val hasExactAlarms = ReminderManager.canScheduleExactAlarms(this)
 
         permissionStatus = PermissionStatus(
             hasOverlay = hasOverlay,
+            hasAccessibility = hasAccessibility,
             hasMicrophone = hasMic,
             hasNotifications = hasNotifications,
+            hasScreenCapture = hasScreenCapture,
             hasExactAlarms = hasExactAlarms,
         )
     }
@@ -200,6 +243,12 @@ class MainActivity : ComponentActivity() {
             Uri.parse("package:$packageName"),
         )
         runCatching { startActivity(intent) }
+    }
+
+    private fun openAccessibilitySettings() {
+        runCatching {
+            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        }
     }
 
     private fun openExactAlarmSettings() {
@@ -224,5 +273,15 @@ class MainActivity : ComponentActivity() {
             action = OverlayService.ACTION_STOP
         }
         startService(intent)
+    }
+
+    private fun notifyOverlaySettingsChanged() {
+        if (NovaState.uiState.value.isOverlayRunning) {
+            startService(
+                Intent(this, OverlayService::class.java).apply {
+                    action = OverlayService.ACTION_REFRESH_SETTINGS
+                },
+            )
+        }
     }
 }

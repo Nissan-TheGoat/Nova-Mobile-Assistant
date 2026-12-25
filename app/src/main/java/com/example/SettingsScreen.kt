@@ -1,11 +1,5 @@
 package com.example
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -28,14 +22,13 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AccessibilityNew
 import androidx.compose.material.icons.outlined.Alarm
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material.icons.outlined.ExpandLess
-import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.Hearing
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.Mic
@@ -43,18 +36,21 @@ import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.PrivacyTip
 import androidx.compose.material.icons.outlined.Psychology
 import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.ScreenshotMonitor
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
-import androidx.compose.material.icons.outlined.VolumeUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -80,10 +76,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.theme.JetBrainsMonoFontFamily
@@ -93,31 +87,40 @@ import com.example.ui.theme.NovaSuccess
 import com.example.ui.theme.NovaSuccessContainer
 import com.example.ui.theme.NovaVioletContainer
 import com.example.ui.theme.NovaVioletPrimary
+import kotlinx.coroutines.delay
 import java.text.DateFormat
 import java.util.Date
 
 data class PermissionStatus(
     val hasOverlay: Boolean,
+    val hasAccessibility: Boolean,
     val hasMicrophone: Boolean,
     val hasNotifications: Boolean,
+    val hasScreenCapture: Boolean,
     val hasExactAlarms: Boolean,
 )
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     uiState: NovaUiState,
     permissions: PermissionStatus,
     onAcceptNotice: () -> Unit,
     onSaveApiKey: (String) -> Unit,
-    onSaveModels: (liveModel: String, chatModel: String) -> Unit,
+    onSavePicovoiceKey: (String) -> Unit,
+    onSelectChatModel: (String) -> Unit,
+    onToggleLiveVoice: (Boolean) -> Unit,
+    onToggleWakeWord: (Boolean) -> Unit,
     onToggleCompanionMode: (Boolean) -> Unit,
     onToggleWandering: (Boolean) -> Unit,
     onClearMemories: () -> Unit,
     onDeleteMemory: (String) -> Unit,
     onCancelReminder: (Int) -> Unit,
+    onRequestAccessibility: () -> Unit,
     onRequestOverlay: () -> Unit,
     onRequestMicrophone: () -> Unit,
     onRequestNotifications: () -> Unit,
+    onRequestScreenCapture: () -> Unit,
     onRequestExactAlarms: () -> Unit,
     onToggleOverlay: () -> Unit,
     onDismissStatus: () -> Unit,
@@ -126,11 +129,11 @@ fun SettingsScreen(
     var showApiKey by remember { mutableStateOf(false) }
     var keySavedHint by remember { mutableStateOf(false) }
 
-    var liveModelDraft by remember(uiState.settings.liveModel) { mutableStateOf(uiState.settings.liveModel) }
-    var chatModelDraft by remember(uiState.settings.chatModel) { mutableStateOf(uiState.settings.chatModel) }
-    var modelsExpanded by remember { mutableStateOf(false) }
-    var modelsSavedHint by remember { mutableStateOf(false) }
+    var picoKeyDraft by remember(uiState.settings.picovoiceKey) { mutableStateOf(uiState.settings.picovoiceKey) }
+    var showPicoKey by remember { mutableStateOf(false) }
+    var picoSavedHint by remember { mutableStateOf(false) }
 
+    var modelMenuExpanded by remember { mutableStateOf(false) }
     var showNoticeDialog by remember { mutableStateOf(false) }
     var showClearMemoryDialog by remember { mutableStateOf(false) }
     var previewAnim by remember { mutableStateOf(NovaAnimationState.IDLE) }
@@ -141,14 +144,14 @@ fun SettingsScreen(
 
     LaunchedEffect(keySavedHint) {
         if (keySavedHint) {
-            kotlinx.coroutines.delay(2200)
+            delay(2000)
             keySavedHint = false
         }
     }
-    LaunchedEffect(modelsSavedHint) {
-        if (modelsSavedHint) {
-            kotlinx.coroutines.delay(2200)
-            modelsSavedHint = false
+    LaunchedEffect(picoSavedHint) {
+        if (picoSavedHint) {
+            delay(2000)
+            picoSavedHint = false
         }
     }
 
@@ -188,10 +191,10 @@ fun SettingsScreen(
         ) {
             // Hero Companion Banner
             item {
-                val activePreviewState = if (uiState.isOverlayRunning) uiState.animationState else previewAnim
+                val activePreview = if (uiState.isOverlayRunning) uiState.animationState else previewAnim
                 HeroCompanionCard(
                     uiState = uiState,
-                    previewAnim = activePreviewState,
+                    previewAnim = activePreview,
                     hasOverlayPermission = permissions.hasOverlay,
                     onTapPreview = {
                         val all = NovaAnimationState.entries
@@ -202,7 +205,7 @@ fun SettingsScreen(
                 )
             }
 
-            // Status Banner (errors / confirmations)
+            // Status / Feedback banner
             if (uiState.statusMessage != null) {
                 item {
                     Surface(
@@ -234,11 +237,9 @@ fun SettingsScreen(
                 }
             }
 
-            // First-Run Privacy Notice
+            // First-Run Safety Notice
             if (!uiState.settings.hasAcceptedNotice) {
-                item {
-                    FirstRunNoticeCard(onAccept = onAcceptNotice)
-                }
+                item { FirstRunNoticeCard(onAccept = onAcceptNotice) }
             }
 
             // Permissions Checklist
@@ -246,12 +247,12 @@ fun SettingsScreen(
                 SectionCard(
                     icon = Icons.Outlined.Layers,
                     title = "Permissions",
-                    subtitle = "Only what Nova needs to float, talk, and remind you",
+                    subtitle = "Grant only what you want Nova to use",
                 ) {
                     PermissionRow(
                         icon = Icons.Outlined.Layers,
-                        title = "Display over other apps",
-                        caption = if (permissions.hasOverlay) "Ready to float over apps" else "Needed so Nova can appear on screen",
+                        title = "Overlay",
+                        caption = if (permissions.hasOverlay) "Can float over other apps" else "Lets Nova's character appear on screen",
                         granted = permissions.hasOverlay,
                         buttonLabel = "Grant",
                         testTag = "perm_overlay_button",
@@ -259,9 +260,19 @@ fun SettingsScreen(
                     )
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     PermissionRow(
+                        icon = Icons.Outlined.AccessibilityNew,
+                        title = "Accessibility",
+                        caption = if (permissions.hasAccessibility) "Enabled • banking & settings blocked" else "Lets Nova tap, swipe, and type after you confirm",
+                        granted = permissions.hasAccessibility,
+                        buttonLabel = "Enable",
+                        testTag = "perm_accessibility_button",
+                        onClick = onRequestAccessibility,
+                    )
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    PermissionRow(
                         icon = Icons.Outlined.Mic,
                         title = "Microphone",
-                        caption = if (permissions.hasMicrophone) "Ready for live voice" else "Asked only when you start voice",
+                        caption = if (permissions.hasMicrophone) "Ready for voice & wake word" else "Used when you talk or enable wake word",
                         granted = permissions.hasMicrophone,
                         buttonLabel = "Allow",
                         testTag = "perm_mic_button",
@@ -271,11 +282,21 @@ fun SettingsScreen(
                     PermissionRow(
                         icon = Icons.Outlined.Notifications,
                         title = "Notifications",
-                        caption = if (permissions.hasNotifications) "Shows Stop control & reminders" else "Helps show Nova's Stop button & alerts",
+                        caption = if (permissions.hasNotifications) "Shows Stop control & reminders" else "Shows Nova's Stop action and reminders",
                         granted = permissions.hasNotifications,
                         buttonLabel = "Allow",
                         testTag = "perm_notifications_button",
                         onClick = onRequestNotifications,
+                    )
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    PermissionRow(
+                        icon = Icons.Outlined.ScreenshotMonitor,
+                        title = "Screen capture",
+                        caption = if (permissions.hasScreenCapture) "Ready for single-frame viewing" else "Asked when Nova first looks at the screen",
+                        granted = permissions.hasScreenCapture,
+                        buttonLabel = "Allow",
+                        testTag = "perm_screen_button",
+                        onClick = onRequestScreenCapture,
                     )
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     PermissionRow(
@@ -290,12 +311,12 @@ fun SettingsScreen(
                 }
             }
 
-            // API Key & Editable Model Names
+            // Gemini API Key & Model Choice
             item {
                 SectionCard(
                     icon = Icons.Outlined.Key,
-                    title = "Gemini connection",
-                    subtitle = "Your key stays encrypted right on this device",
+                    title = "Gemini & voice",
+                    subtitle = "Keys stay encrypted in EncryptedSharedPreferences",
                 ) {
                     OutlinedTextField(
                         value = apiKeyDraft,
@@ -306,11 +327,7 @@ fun SettingsScreen(
                         label = { Text("Gemini API key") },
                         placeholder = { Text("Paste your key here") },
                         singleLine = true,
-                        textStyle = TextStyle(
-                            fontFamily = JetBrainsMonoFontFamily,
-                            fontSize = 13.sp,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        ),
+                        textStyle = TextStyle(fontFamily = JetBrainsMonoFontFamily, fontSize = 13.sp),
                         visualTransformation = if (showApiKey) VisualTransformation.None else PasswordVisualTransformation(),
                         trailingIcon = {
                             IconButton(
@@ -354,155 +371,142 @@ fun SettingsScreen(
                             Text(if (keySavedHint) "Saved!" else "Save key")
                         }
                         Text(
-                            text = if (uiState.settings.apiKey.isNotBlank()) "Stored in EncryptedSharedPreferences" else "No key saved yet",
+                            text = if (uiState.settings.apiKey.isNotBlank()) "Key saved locally" else "No key saved",
                             style = MaterialTheme.typography.bodyMedium,
                             color = if (uiState.settings.apiKey.isNotBlank()) NovaSuccess else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    // Model Dropdown
+                    ExposedDropdownMenuBox(
+                        expanded = modelMenuExpanded,
+                        onExpandedChange = { modelMenuExpanded = it },
+                    ) {
+                        OutlinedTextField(
+                            value = uiState.settings.chatModel,
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("Gemini model") },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = modelMenuExpanded) },
+                            textStyle = TextStyle(fontFamily = JetBrainsMonoFontFamily, fontSize = 13.sp),
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                                .testTag("model_dropdown"),
+                        )
+                        ExposedDropdownMenu(
+                            expanded = modelMenuExpanded,
+                            onDismissRequest = { modelMenuExpanded = false },
+                        ) {
+                            CHAT_MODEL_OPTIONS.forEach { modelOption ->
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            text = if (modelOption == DEFAULT_CHAT_MODEL) {
+                                                "$modelOption (default)"
+                                            } else {
+                                                modelOption
+                                            },
+                                            style = MaterialTheme.typography.bodyMedium,
+                                        )
+                                    },
+                                    onClick = {
+                                        onSelectChatModel(modelOption)
+                                        modelMenuExpanded = false
+                                    },
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    ToggleRow(
+                        title = "Live voice (optional)",
+                        description = "Off by default. Uses Gemini Live ($DEFAULT_LIVE_MODEL, voice $NOVA_VOICE_NAME); may require billing. Default uses Android SpeechRecognizer + TTS.",
+                        checked = uiState.settings.liveVoiceEnabled,
+                        testTag = "live_voice_switch",
+                        onCheckedChange = onToggleLiveVoice,
+                    )
+                }
+            }
+
+            // Wake Word (Picovoice Porcupine)
+            item {
+                SectionCard(
+                    icon = Icons.Outlined.Hearing,
+                    title = "Wake word \"Nova\"",
+                    subtitle = "Picovoice Porcupine • runs only when key is added",
+                ) {
+                    OutlinedTextField(
+                        value = picoKeyDraft,
+                        onValueChange = {
+                            picoKeyDraft = it
+                            picoSavedHint = false
+                        },
+                        label = { Text("Picovoice access key") },
+                        placeholder = { Text("Paste free Picovoice key") },
+                        singleLine = true,
+                        textStyle = TextStyle(fontFamily = JetBrainsMonoFontFamily, fontSize = 13.sp),
+                        visualTransformation = if (showPicoKey) VisualTransformation.None else PasswordVisualTransformation(),
+                        trailingIcon = {
+                            IconButton(onClick = { showPicoKey = !showPicoKey }) {
+                                Icon(
+                                    imageVector = if (showPicoKey) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                                    contentDescription = stringResource(R.string.cd_toggle_key_visibility),
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                        },
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("picovoice_key_input"),
+                    )
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Button(
+                            onClick = {
+                                onSavePicovoiceKey(picoKeyDraft)
+                                picoSavedHint = true
+                            },
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier
+                                .height(48.dp)
+                                .testTag("save_picovoice_key_button"),
+                        ) {
+                            Text(if (picoSavedHint) "Saved!" else "Save key")
+                        }
+                        Text(
+                            text = "Place custom file at assets/${WakeWord.CUSTOM_KEYWORD_ASSET}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.weight(1f),
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(12.dp))
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-                    // Collapsible model IDs section
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable { modelsExpanded = !modelsExpanded }
-                            .padding(vertical = 12.dp)
-                            .testTag("toggle_models_section"),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.VolumeUp,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Models & voice",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                            Text(
-                                text = "Voice: $NOVA_VOICE_NAME • ${uiState.settings.liveModel} • ${uiState.settings.chatModel}",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                        Icon(
-                            imageVector = if (modelsExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
-                            contentDescription = if (modelsExpanded) "Collapse models" else "Expand models",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-
-                    AnimatedVisibility(
-                        visible = modelsExpanded,
-                        enter = fadeIn(spring()) + expandVertically(spring()),
-                        exit = fadeOut(spring()) + shrinkVertically(spring()),
-                    ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            OutlinedTextField(
-                                value = liveModelDraft,
-                                onValueChange = {
-                                    liveModelDraft = it
-                                    modelsSavedHint = false
-                                },
-                                label = { Text("Live voice model") },
-                                singleLine = true,
-                                textStyle = TextStyle(fontFamily = JetBrainsMonoFontFamily, fontSize = 13.sp),
-                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                                shape = RoundedCornerShape(16.dp),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("live_model_input"),
-                            )
-
-                            OutlinedTextField(
-                                value = chatModelDraft,
-                                onValueChange = {
-                                    chatModelDraft = it
-                                    modelsSavedHint = false
-                                },
-                                label = { Text("Typed chat model") },
-                                singleLine = true,
-                                textStyle = TextStyle(fontFamily = JetBrainsMonoFontFamily, fontSize = 13.sp),
-                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                                shape = RoundedCornerShape(16.dp),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("chat_model_input"),
-                            )
-
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                FilterChip(
-                                    selected = chatModelDraft == DEFAULT_CHAT_MODEL,
-                                    onClick = {
-                                        chatModelDraft = DEFAULT_CHAT_MODEL
-                                        modelsSavedHint = false
-                                    },
-                                    label = { Text("3.5 Flash Lite") },
-                                    colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = NovaVioletContainer,
-                                    ),
-                                )
-                                FilterChip(
-                                    selected = chatModelDraft == ALTERNATE_CHAT_MODEL,
-                                    onClick = {
-                                        chatModelDraft = ALTERNATE_CHAT_MODEL
-                                        modelsSavedHint = false
-                                    },
-                                    label = { Text("3.8 Flash") },
-                                    colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = NovaVioletContainer,
-                                    ),
-                                )
-                            }
-
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Button(
-                                    onClick = {
-                                        onSaveModels(liveModelDraft, chatModelDraft)
-                                        modelsSavedHint = true
-                                    },
-                                    shape = RoundedCornerShape(14.dp),
-                                    modifier = Modifier
-                                        .height(48.dp)
-                                        .testTag("save_models_button"),
-                                ) {
-                                    Text(if (modelsSavedHint) "Saved!" else "Save models")
-                                }
-                                OutlinedButton(
-                                    onClick = {
-                                        liveModelDraft = DEFAULT_LIVE_MODEL
-                                        chatModelDraft = DEFAULT_CHAT_MODEL
-                                        onSaveModels(DEFAULT_LIVE_MODEL, DEFAULT_CHAT_MODEL)
-                                        modelsSavedHint = true
-                                    },
-                                    shape = RoundedCornerShape(14.dp),
-                                    modifier = Modifier.height(48.dp),
-                                ) {
-                                    Text("Reset")
-                                }
-                            }
-                        }
-                    }
+                    Spacer(modifier = Modifier.height(10.dp))
+                    ToggleRow(
+                        title = "Listen for \"Nova\"",
+                        description = "Without a Picovoice key, wake word stays off and tapping Nova works as usual.",
+                        checked = uiState.settings.wakeWordEnabled,
+                        testTag = "wake_word_switch",
+                        onCheckedChange = onToggleWakeWord,
+                    )
                 }
             }
 
-            // Behavior & Companion Mode
+            // Behavior Toggles
             item {
                 SectionCard(
                     icon = Icons.Outlined.AutoAwesome,
@@ -511,7 +515,7 @@ fun SettingsScreen(
                 ) {
                     ToggleRow(
                         title = "Companion mode",
-                        description = "Off by default. Keeps voice listening quietly and lets Nova check in once every 60–150 seconds if it feels natural.",
+                        description = "Off by default. When quiet for 60–150 seconds, Nova may say one short natural thing.",
                         checked = uiState.settings.companionModeEnabled,
                         testTag = "companion_mode_switch",
                         onCheckedChange = onToggleCompanionMode,
@@ -522,7 +526,7 @@ fun SettingsScreen(
                     )
                     ToggleRow(
                         title = "Slow wandering",
-                        description = "Nova gently drifts around the edges of your screen while she's idle.",
+                        description = "Nova gently drifts around the screen while idle or sleeping.",
                         checked = uiState.settings.wanderingEnabled,
                         testTag = "wandering_switch",
                         onCheckedChange = onToggleWandering,
@@ -541,7 +545,7 @@ fun SettingsScreen(
                     if (uiState.memories.isEmpty()) {
                         EmptyHintRow(
                             icon = Icons.Outlined.Psychology,
-                            text = "Nothing saved yet. Tell Nova something safe, or say \"forget …\" anytime to remove matches.",
+                            text = "Nothing saved yet. Tell Nova something safe, or say \"forget …\" anytime.",
                         )
                     } else {
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -581,9 +585,7 @@ fun SettingsScreen(
                         onClick = { showClearMemoryDialog = true },
                         enabled = uiState.memories.isNotEmpty(),
                         shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            contentColor = MaterialTheme.colorScheme.error,
-                        ),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
                         border = BorderStroke(
                             1.dp,
                             if (uiState.memories.isNotEmpty()) MaterialTheme.colorScheme.error.copy(alpha = 0.45f)
@@ -604,7 +606,7 @@ fun SettingsScreen(
                 }
             }
 
-            // Upcoming Reminders Card
+            // Reminders Card
             item {
                 SectionCard(
                     icon = Icons.Outlined.Schedule,
@@ -615,7 +617,7 @@ fun SettingsScreen(
                     if (uiState.reminders.isEmpty()) {
                         EmptyHintRow(
                             icon = Icons.Outlined.Schedule,
-                            text = "Say or type \"Remind me in 10 minutes to stretch\" and Nova will schedule it.",
+                            text = "Say or type \"Remind me in 10 minutes to stretch\".",
                         )
                     } else {
                         val timeFmt = remember { DateFormat.getTimeInstance(DateFormat.SHORT) }
@@ -668,9 +670,7 @@ fun SettingsScreen(
             title = { Text(stringResource(R.string.notice_title)) },
             text = { Text(stringResource(R.string.notice_body)) },
             confirmButton = {
-                Button(onClick = { showNoticeDialog = false }) {
-                    Text("Got it")
-                }
+                Button(onClick = { showNoticeDialog = false }) { Text("Got it") }
             },
         )
     }
@@ -687,14 +687,10 @@ fun SettingsScreen(
                         showClearMemoryDialog = false
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                ) {
-                    Text("Clear all")
-                }
+                ) { Text("Clear all") }
             },
             dismissButton = {
-                TextButton(onClick = { showClearMemoryDialog = false }) {
-                    Text("Cancel")
-                }
+                TextButton(onClick = { showClearMemoryDialog = false }) { Text("Cancel") }
             },
         )
     }
@@ -710,9 +706,11 @@ private fun HeroCompanionCard(
     onShowPrivacy: () -> Unit,
 ) {
     val statusLabel = when {
-        uiState.isVoiceConnecting -> "Connecting voice…"
-        uiState.isVoiceActive -> "Voice is live"
-        uiState.isOverlayRunning -> "Floating over apps"
+        uiState.isControllingScreen -> "Controlling screen"
+        uiState.isVoiceConnecting -> "Connecting…"
+        uiState.isVoiceActive -> "Listening"
+        uiState.isWakeWordListening -> "Wake word ready"
+        uiState.isOverlayRunning -> "Floating (tap to chat)"
         else -> "Ready to summon"
     }
 
@@ -749,15 +747,12 @@ private fun HeroCompanionCard(
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
-                            text = "Your warm floating AI buddy",
+                            text = "Your personal AI phone buddy",
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Spacer(modifier = Modifier.height(10.dp))
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             StatusPill(
                                 label = statusLabel,
                                 containerColor = if (uiState.isOverlayRunning) NovaSuccessContainer else NovaVioletContainer,
@@ -773,7 +768,7 @@ private fun HeroCompanionCard(
 
                     Box(
                         modifier = Modifier
-                            .size(116.dp)
+                            .size(112.dp)
                             .clip(RoundedCornerShape(24.dp))
                             .clickable(onClick = onTapPreview)
                             .testTag("hero_nova_preview"),
@@ -782,8 +777,8 @@ private fun HeroCompanionCard(
                         CharacterView(
                             animationState = previewAnim,
                             mood = uiState.mood,
-                            modifier = Modifier.size(112.dp),
-                            contentDescriptionText = "Nova preview. Tap to cycle animation pose.",
+                            modifier = Modifier.size(108.dp),
+                            contentDescriptionText = "Nova preview. Tap to cycle animation poses.",
                         )
                     }
                 }
@@ -811,7 +806,7 @@ private fun HeroCompanionCard(
                     ) {
                         Text(
                             text = when {
-                                uiState.isOverlayRunning -> "Hide Nova"
+                                uiState.isOverlayRunning -> "Stop & hide Nova"
                                 !hasOverlayPermission -> "Enable overlay & summon"
                                 else -> "Summon Nova"
                             },
@@ -820,13 +815,10 @@ private fun HeroCompanionCard(
                     }
 
                     if (uiState.settings.hasAcceptedNotice) {
-                        IconButton(
-                            onClick = onShowPrivacy,
-                            modifier = Modifier.testTag("open_privacy_note_button"),
-                        ) {
+                        IconButton(onClick = onShowPrivacy) {
                             Icon(
                                 imageVector = Icons.Outlined.PrivacyTip,
-                                contentDescription = "View privacy notice",
+                                contentDescription = "View safety notice",
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
@@ -1038,10 +1030,7 @@ private fun ToggleRow(
 }
 
 @Composable
-private fun EmptyHintRow(
-    icon: ImageVector,
-    text: String,
-) {
+private fun EmptyHintRow(icon: ImageVector, text: String) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
@@ -1066,11 +1055,7 @@ private fun EmptyHintRow(
 }
 
 @Composable
-private fun StatusPill(
-    label: String,
-    containerColor: Color,
-    contentColor: Color,
-) {
+private fun StatusPill(label: String, containerColor: Color, contentColor: Color) {
     Box(
         modifier = Modifier
             .clip(CircleShape)
